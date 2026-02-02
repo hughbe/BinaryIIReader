@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- NuGet package metadata -->
+    <PackageId>BinaryIIReader</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Hugh Bellamy</Authors>
+    <Description>A lightweight .NET library for reading Binary II archive files (.bny, .bxy). Binary II is a wrapper format for Apple II files that preserves ProDOS file attributes during file transfers. Supports archives containing multiple files with full metadata preservation.</Description>
+    <PackageTags>binary-ii;bny;bxy;apple-ii;archive;retro-computing;binary-parsing;prodos;file-transfer</PackageTags>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/hughbe/BinaryIIReader</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <PackageProjectUrl>https://github.com/hughbe/BinaryIIReader</PackageProjectUrl>
+    <Copyright>Hugh Bellamy 2026</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ProDosVolumeReader" Version="1.0.0" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.2" />
+  </ItemGroup>
+
+</Project>
