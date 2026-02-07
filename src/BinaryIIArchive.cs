@@ -15,6 +15,7 @@ public class BinaryIIArchive : IReadOnlyList<BinaryIIEntry>
 {
     private readonly Stream _stream;
     private readonly List<BinaryIIEntry> _entries;
+    private ReadOnlyCollection<BinaryIIEntry>? _readOnlyEntries;
 
     /// <summary>
     /// Gets the number of entries in the archive.
@@ -31,7 +32,7 @@ public class BinaryIIArchive : IReadOnlyList<BinaryIIEntry>
     /// <summary>
     /// Gets all entries in the archive.
     /// </summary>
-    public ReadOnlyCollection<BinaryIIEntry> Entries => _entries.AsReadOnly();
+    public ReadOnlyCollection<BinaryIIEntry> Entries => _readOnlyEntries ??= _entries.AsReadOnly();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BinaryIIArchive"/> class.
@@ -55,7 +56,7 @@ public class BinaryIIArchive : IReadOnlyList<BinaryIIEntry>
 
     private void ReadEntries()
     {
-        long currentOffset = _stream.Position;
+        var currentOffset = _stream.Position;
         Span<byte> headerBuffer = stackalloc byte[BinaryIIHeader.Size];
 
         while (true)
@@ -76,6 +77,7 @@ public class BinaryIIArchive : IReadOnlyList<BinaryIIEntry>
                 {
                     throw new ArgumentException("Stream is too small to contain a valid Binary II archive.", nameof(_stream));
                 }
+
                 // Partial header at end - stop reading
                 break;
             }
@@ -87,12 +89,20 @@ public class BinaryIIArchive : IReadOnlyList<BinaryIIEntry>
                 {
                     throw new ArgumentException("Stream does not contain a valid Binary II archive.", nameof(_stream));
                 }
+
                 // Not a valid header - stop reading
                 break;
             }
 
-            var header = new BinaryIIHeader(headerBuffer);
+            // IsBinaryII already validated signature and ID byte, skip re-validation.
+            var header = new BinaryIIHeader(headerBuffer, validate: false);
             long dataOffset = currentOffset + BinaryIIHeader.Size;
+
+            // Pre-allocate the list on the first entry using FilesToFollow.
+            if (_entries.Count == 0)
+            {
+                _entries.Capacity = header.FilesToFollow + 1;
+            }
 
             var entry = new BinaryIIEntry(_stream, header, dataOffset);
             _entries.Add(entry);

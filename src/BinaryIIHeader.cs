@@ -18,14 +18,9 @@ public readonly struct BinaryIIHeader
     public const int Size = 128;
 
     /// <summary>
-    /// Gets the Binary II signature bytes at offset 0.
-    /// </summary>
-    private static ReadOnlySpan<byte> ExpectedIDBytes => [0x0A, 0x47, 0x4C];
-
-    /// <summary>
     /// Gets the Binary II signature byte at offset 0x12.
     /// </summary>
-    private static byte ExpectedIDByte = 0x02;
+    private const byte ExpectedIDByte = 0x02;
 
     /// <summary>
     /// Gets the Binary II signature bytes.
@@ -167,12 +162,51 @@ public readonly struct BinaryIIHeader
     /// </summary>
     public byte FilesToFollow { get; }
 
+    // Field offsets within the 128-byte header.
+    private const int OffsetIDBytes = 0x00;       // 3 bytes: $0A $47 $4C
+    private const int OffsetAccessCode = 0x03;    // 1 byte
+    private const int OffsetFileType = 0x04;      // 1 byte
+    private const int OffsetAuxType = 0x05;       // 2 bytes
+    private const int OffsetStorageType = 0x07;   // 1 byte
+    private const int OffsetSizeInBlocks = 0x08;  // 2 bytes
+    private const int OffsetModDate = 0x0A;       // 2 bytes
+    private const int OffsetModTime = 0x0C;       // 2 bytes
+    private const int OffsetCreateDate = 0x0E;    // 2 bytes
+    private const int OffsetCreateTime = 0x10;    // 2 bytes
+    private const int OffsetIdByte = 0x12;        // 1 byte: $02
+    private const int OffsetReserved1 = 0x13;     // 1 byte
+    private const int OffsetFileLength = 0x14;    // 3 bytes (24-bit)
+    private const int OffsetFileName = 0x17;      // 65 bytes
+    private const int OffsetReserved2 = 0x58;     // 21 bytes
+    private const int OffsetGsosAuxType = 0x6D;   // 2 bytes
+    private const int OffsetGsosAccess = 0x6F;    // 1 byte
+    private const int OffsetGsosFileType = 0x70;  // 1 byte
+    private const int OffsetGsosStorage = 0x71;   // 1 byte
+    private const int OffsetGsosBlocks = 0x72;    // 2 bytes
+    private const int OffsetGsosEof = 0x74;       // 1 byte
+    private const int OffsetDiskSpace = 0x75;     // 4 bytes
+    private const int OffsetOsType = 0x79;        // 1 byte
+    private const int OffsetNativeType = 0x7A;    // 2 bytes
+    private const int OffsetPhantom = 0x7C;       // 1 byte
+    private const int OffsetDataFlags = 0x7D;     // 1 byte
+    private const int OffsetVersion = 0x7E;       // 1 byte
+    private const int OffsetFilesToFollow = 0x7F;  // 1 byte
+
     /// <summary>
     /// Initializes a new instance of the <see cref="BinaryIIHeader"/> struct.
     /// </summary>
     /// <param name="data">The raw data for the Binary II header.</param>
     /// <exception cref="ArgumentException">Thrown if the data is invalid.</exception>
-    public BinaryIIHeader(ReadOnlySpan<byte> data)
+    public BinaryIIHeader(ReadOnlySpan<byte> data) : this(data, validate: true)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BinaryIIHeader"/> struct.
+    /// When <paramref name="validate"/> is false, signature and ID byte checks are
+    /// skipped (the caller must have already verified via <see cref="IsBinaryII"/>).
+    /// </summary>
+    internal BinaryIIHeader(ReadOnlySpan<byte> data, bool validate)
     {
         if (data.Length != Size)
         {
@@ -181,70 +215,56 @@ public readonly struct BinaryIIHeader
 
         // Structure documented in https://web.archive.org/web/20191230233410/http://apple2online.com/web_documents/ft_e0.8000_binary_ii.pdf
         // and https://ciderpress2.com/formatdoc/Binary2-notes.html
-        int offset = 0;
 
         // These three bytes are always $0A $47 $4C for identification purposes,
         // so programs may recognize Binary II files as they are received.
-        IDBytes = new ByteArray3(data[..ByteArray3.Size]);
-        offset += ByteArray3.Size;
+        IDBytes = new ByteArray3(data.Slice(OffsetIDBytes, ByteArray3.Size));
 
-        if (!IDBytes.AsSpan().SequenceEqual(ExpectedIDBytes))
+        if (validate && (data[OffsetIDBytes] != 0x0A || data[OffsetIDBytes + 1] != 0x47 || data[OffsetIDBytes + 2] != 0x4C))
         {
             throw new ArgumentException("Invalid Binary II signature bytes.", nameof(data));
         }
 
         // ProDOS 8 access byte.
-        AccessCode = (FileAccessFlags)data[offset];
-        offset += 1;
+        AccessCode = (FileAccessFlags)data[OffsetAccessCode];
 
         // ProDOS 8 file type.
-        FileType = (FileType)data[offset];
-        offset += 1;
+        FileType = (FileType)data[OffsetFileType];
 
         // ProDOS 8 auxiliary type.
-        AuxType = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        AuxType = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetAuxType, 2));
 
         // ProDOS 8 storage type value.
-        StorageType = (StorageType)data[offset];
-        offset += 1;
+        StorageType = (StorageType)data[OffsetStorageType];
 
-        // The size of the file in 512-byte blocks
-        SizeInBlocks = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        // The size of the file in 512-byte blocks.
+        SizeInBlocks = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetSizeInBlocks, 2));
 
-        // Date of modification, in ProDOS 8 compressed format
-        ModificationDate = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        // Date of modification, in ProDOS 8 compressed format.
+        ModificationDate = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetModDate, 2));
 
         // Time of modification, in ProDOS 8 compressed format.
-        ModificationTime = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        ModificationTime = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetModTime, 2));
 
         // Date of creation, in ProDOS 8 compressed format.
-        CreationDate = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        CreationDate = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetCreateDate, 2));
 
         // Time of creation, in ProDOS 8 compressed format.
-        CreationTime = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        CreationTime = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetCreateTime, 2));
 
         // A fourth ID byte. This must always be $02.
-        IdByte = data[offset];
-        offset += 1;
+        IdByte = data[OffsetIdByte];
 
-        if (IdByte != ExpectedIDByte)
+        if (validate && IdByte != ExpectedIDByte)
         {
             throw new ArgumentException("Invalid Binary II ID byte.", nameof(data));
         }
 
         // Reserved, must be set to zero.
-        Reserved1 = data[offset];
-        offset += 1;
+        Reserved1 = data[OffsetReserved1];
 
-        // The end-of-file value for the file (low byte first).
-        FileLength = (uint)(data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16));
-        offset += 3;
+        // The end-of-file value for the file (low byte first, 24-bit).
+        FileLength = (uint)(data[OffsetFileLength] | (data[OffsetFileLength + 1] << 8) | (data[OffsetFileLength + 2] << 16));
 
         // Pascal string containing the ASCII filename or partial pathname of this
         // file in ProDOS 8 format. The string cannot be longer than 64 characters.
@@ -253,48 +273,39 @@ public readonly struct BinaryIIHeader
         // if the length byte of File Name (+023) is larger than 15 ($0F). If this
         // field is specified, the File Name field must contain a filename, not a
         // partial pathname.
-        FileName = new BinaryIIFileName(data.Slice(offset, BinaryIIFileName.Size));
-        offset += BinaryIIFileName.Size;
+        FileName = new BinaryIIFileName(data.Slice(OffsetFileName, BinaryIIFileName.Size));
 
         // Reserved. These bytes must be set to zero for future compatibility.
-        Reserved2 = new ByteArray21(data.Slice(offset, ByteArray21.Size));
-        offset += ByteArray21.Size;
+        Reserved2 = new ByteArray21(data.Slice(OffsetReserved2, ByteArray21.Size));
 
-        // The high word of the file’s GS/OS auxiliary type.
-        GsosAuxTypeHigh = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        // The high word of the file's GS/OS auxiliary type.
+        GsosAuxTypeHigh = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetGsosAuxType, 2));
 
-        // The high byte of the file’s GS/OS access word.
-        GsosAccessHigh = data[offset];
-        offset += 1;
+        // The high byte of the file's GS/OS access word.
+        GsosAccessHigh = data[OffsetGsosAccess];
 
-        // The high byte of the file’s GS/OS file type.
-        GsosFileTypeHigh = data[offset];
-        offset += 1;
+        // The high byte of the file's GS/OS file type.
+        GsosFileTypeHigh = data[OffsetGsosFileType];
 
-        // The high byte of the file’s GS/OS storage type.
-        GsosStorageTypeHigh = data[offset];
-        offset += 1;
+        // The high byte of the file's GS/OS storage type.
+        GsosStorageTypeHigh = data[OffsetGsosStorage];
 
-        // The high word of the GS/OS file’s size in 512-byte blocks
-        GsosSizeInBlocksHigh = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        // The high word of the GS/OS file's size in 512-byte blocks
+        GsosSizeInBlocksHigh = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetGsosBlocks, 2));
 
-        // The high byte of the file’s GS/OS EOF value.
-        GsosEofHigh = data[offset];
-        offset += 1;
+        // The high byte of the file's GS/OS EOF value.
+        GsosEofHigh = data[OffsetGsosEof];
 
         //The number of 512-byte disk blocks the files inside the Binary II file
-        // will occupy after they’ve been removed from the Binary II file.
+        // will occupy after they've been removed from the Binary II file.
         // (The format of a Binary II file containing multiple files is described
         // later in this Note.) If the number is zero, the creator of the Binary
-        // II file didn’t bother to calculate the space needed. This value must
+        // II file didn't bother to calculate the space needed. This value must
         // be placed in the file information header for the first file inside the
         // Binary II file; it can be set to zero in subsequent headers. A downloading
         // program can inspect Disk Space and abort the transfer immediately if
-        // there isn’t enough free space on the disk.
-        DiskSpaceNeeded = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
-        offset += 4;
+        // there isn't enough free space on the disk.
+        DiskSpaceNeeded = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(OffsetDiskSpace, 4));
 
         // This value indicates the native operating system of the file:
         // $00 ProDOS or SOS
@@ -317,11 +328,10 @@ public readonly struct BinaryIIHeader
         // unless the file's native file system truly is ProDOS. The file's
         // native file system is returned in the file_sys_id parameter
         // from the GetDirEntry call.
-        OperatingSystemType = (BinaryIIOperatingSystem)data[offset];
-        offset += 1;
+        OperatingSystemType = (BinaryIIOperatingSystem)data[OffsetOsType];
 
         // This has meaning only if OS Type is non-zero. If so, it is set
-        // to the actual file type code assigned to the file by it’s native
+        // to the actual file type code assigned to the file by it's native
         // operating system. (Some operating systems, such as MS-DOS
         // and CP/M, do not use file type codes, however.) Contrast this
         // with the File Type at +004, which is the closest equivalent
@@ -331,8 +341,7 @@ public readonly struct BinaryIIHeader
         // system. Note that if the file type code is only one byte long
         // (the usual case), the high-order byte of Native File Type is set
         // to zero.
-        NativeFileType = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-        offset += 2;
+        NativeFileType = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(OffsetNativeType, 2));
 
         // This byte indicates whether a receiver of the Binary II file
         // should save the file which follows (flag is zero) or ignore it
@@ -341,7 +350,7 @@ public readonly struct BinaryIIHeader
         // explanatory notes or encoded information which would be
         // understood only by a receiver using the same communication
         // program. Such programs must not rely on receiving a
-        // phantom file, however, since this would mean they couldn’t
+        // phantom file, however, since this would mean they couldn't
         // handle Binary II files created by other communication
         // programs. Phantom Files may also be used to pass extended
         // file attributes when available.
@@ -360,8 +369,7 @@ public readonly struct BinaryIIHeader
         // $00 $05 CommWorks
         // $00 $06 MouseTalk
         // $01 $00 Option_list data (see later in this Note).
-        PhantomFileFlag = data[offset];
-        offset += 1;
+        PhantomFileFlag = data[OffsetPhantom];
 
         // Bit 7: 1 = file is compressed.
         // Bit 6: 1 = file is encrypted
@@ -373,21 +381,19 @@ public readonly struct BinaryIIHeader
         // convenient method for compressing, encrypting, or packing
         // the file but is responsible for providing instructions on how to
         // restore the file to its original state.
-        DataFlags = (BinaryIIDataFlags)data[offset];
-        offset += 1;
+        DataFlags = (BinaryIIDataFlags)data[OffsetDataFlags];
 
         // This release of Binary II has a version number of $01.
-        Version = data[offset];
-        offset += 1;
+        Version = data[OffsetVersion];
 
-        if (Version > 1)
+        if (validate && Version > 1)
         {
             throw new ArgumentException($"Unsupported Binary II version: {Version}.", nameof(data));
         }
 
         // An appealing feature of Binary II is that a single Binary II file
         // can hold multiple disk files, making it easy to keep a group of
-        // related files “glued” together when they’re sent to a host. This
+        // related files "glued" together when they're sent to a host. This
         // byte contains the number of files in this Binary II file that are
         // behind it. If this is the first file in a Binary II file containing
         // three disk files, this byte would be $02. The second disk file
@@ -396,10 +402,7 @@ public readonly struct BinaryIIHeader
         // the Binary II downloading program how many files are
         // remaining. If any phantom files are included, they must be
         // included in this count.
-        FilesToFollow = data[offset];
-        offset += 1;
-
-        Debug.Assert(offset == data.Length, "Did not consume all header bytes.");
+        FilesToFollow = data[OffsetFilesToFollow];
     }
 
     /// <summary>
@@ -422,23 +425,11 @@ public readonly struct BinaryIIHeader
     /// <returns>True if the data starts with a Binary II signature; otherwise, false.</returns>
     public static bool IsBinaryII(ReadOnlySpan<byte> data)
     {
-        if (data.Length < Size)
-        {
-            return false;
-        }
-
-        // Check signature: $0A $47 $4C (linefeed, 'G', 'L')
-        if (!data[..3].SequenceEqual(ExpectedIDBytes))
-        {
-            return false;
-        }
-
-        // Check ID byte at offset $12 must be $02
-        if (data[0x12] != ExpectedIDByte)
-        {
-            return false;
-        }
-
-        return true;
+        // Check length, signature bytes $0A $47 $4C, and ID byte $02 at offset $12.
+        return data.Length >= Size
+            && data[0] == 0x0A
+            && data[1] == 0x47
+            && data[2] == 0x4C
+            && data[OffsetIdByte] == ExpectedIDByte;
     }
 }
