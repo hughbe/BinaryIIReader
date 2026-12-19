@@ -23,7 +23,7 @@ A lightweight .NET library for reading Binary II archive files (.bny, .bxy). Bin
   - CP/M
   - And more
 - Zero external dependencies (core library)
-- Built for .NET 9.0
+- Built for .NET 10
 
 ## Installation
 
@@ -276,7 +276,7 @@ Extraction complete: /path/to/extracted_files
 
 ## Requirements
 
-- .NET 9.0 or later
+- .NET 10 or later
 
 ## Releasing
 
